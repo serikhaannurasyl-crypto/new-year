@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b132b" />
+  <title>Для Амины — С наступающим!</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #0b132b;
+      --bg-mid: #162244;
+      --paper: #f6efe2;
+      --paper-dark: #e8dcc6;
+      --ink: #24211e;
+      --ink-muted: #5f5850;
+      --accent-blue: #274c77;
+      --accent-blue-dark: #1b3656;
+      --gold: #d9b97c;
+      --gold-soft: rgba(217, 185, 124, 0.25);
+      --white: #ffffff;
+      --shadow-soft: 0 18px 45px rgba(0, 0, 0, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 0%, #1c2c58 0%, var(--bg-mid) 40%, var(--bg-deep) 100%);
+      color: var(--white);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    /* Фоновый снегопад и звёзды */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100dvh;
+      max-width: 440px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+
+    /* Экраны */
+    .screen {
+      position: absolute;
+      inset: 0;
+      padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(18px) scale(0.985);
+      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .screen.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    .screen--scroll {
+      justify-content: flex-start;
+      padding-top: max(28px, env(safe-area-inset-top));
+      padding-bottom: max(36px, env(safe-area-inset-bottom));
+    }
+
+    /* ========== ЭКРАН 1: КОНВЕРТ ========== */
+    .envelope-scene {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      perspective: 1100px;
+    }
+
+    .envelope-wrapper {
+      position: relative;
+      width: min(320px, 86vw);
+      height: 214px;
+      cursor: pointer;
+      user-select: none;
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .envelope-wrapper:active {
+      transform: scale(0.985);
+    }
+
+    .envelope-back {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(160deg, #eadfcd 0%, #dcd0b8 100%);
+      border-radius: 10px;
+      box-shadow: var(--shadow-soft), 0 0 0 1px rgba(255, 255, 255, 0.2) inset;
+      overflow: hidden;
+    }
+
+    /* Внутреннее письмо (слегка приподнимается при открытии) */
+    .envelope-letter-peek {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      top: 14px;
+      bottom: 14px;
+      background: var(--paper);
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.28s;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Caveat', cursive;
+      font-size: 24px;
+      color: var(--ink-muted);
+    }
+
+    /* Боковые и нижний клапаны */
+    .envelope-pocket {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .envelope-pocket::before,
+    .envelope-pocket::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 10px;
+    }
+
+    .envelope-pocket::before {
+      background: #efe5d5;
+      clip-path: polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%);
+    }
+
+    .envelope-pocket::after {
+      background: linear-gradient(180deg, #f4ecdd 0%, #e4d7c1 100%);
+      clip-path: polygon(0 100%, 50% 48%, 100% 100%);
+      box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
+    }
+
+    .envelope-name {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 24px;
+      z-index: 3;
+      text-align: center;
+      font-family: 'Caveat', cursive;
+      font-size: 38px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: 0.02em;
+      pointer-events: none;
+    }
+
+    /* Верхний клапан */
+    .envelope-flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 58%;
+      background: linear-gradient(180deg, #f8f2e6 0%, #e8dbc5 100%);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      transform-origin: top center;
+      transform: rotateX(0deg);
+      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.14s;
+      z-index: 4;
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.14));
+      border-top-left-radius: 10px;
+      border-top-right-radius: 10px;
+    }
+
+    /* Синяя восковая печать */
+    .wax-seal {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 64px;
+      height: 64px;
+      margin-left: -32px;
+      margin-top: -26px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #4776ad 0%, var(--accent-blue) 58%, var(--accent-blue-dark) 100%);
+      box-shadow:
+        0 8px 18px rgba(10, 18, 38, 0.42),
+        0 0 0 4px rgba(39, 76, 119, 0.35),
+        inset 0 2px 5px rgba(255, 255, 255, 0.3),
+        inset 0 -4px 8px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      color: #f3e8d2;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 32px;
+      font-weight: 600;
+      transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .envelope-wrapper.opening .wax-seal {
+      opacity: 0;
+      transform: scale(1.35) rotate(-14deg);
+    }
+
+    .envelope-wrapper.opening .envelope-flap {
+      transform: rotateX(176deg);
+      z-index: 0;
+    }
+
+    .envelope-wrapper.opening .envelope-letter-peek {
+      transform: translateY(-48px);
+    }
+
+    .envelope-hint {
+      margin-top: 26px;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(246, 239, 226, 0.82);
+      transition: opacity 0.3s ease;
+    }
+
+    /* ========== ЭКРАН 2: ПИСЬМО И ФОТО ========== */
+    .paper-card {
+      width: 100%;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 31px,
+          rgba(130, 110, 82, 0.06) 31px,
+          rgba(130, 110, 82, 0.06) 32px
+        ),
+        var(--paper);
+      color: var(--ink);
+      border-radius: 16px;
+      padding: 28px 22px 26px;
+      box-shadow: var(--shadow-soft), 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+      position: relative;
+    }
+
+    .letter-greeting {
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-blue);
+      font-weight: 600;
+      margin: 0 0 6px;
+    }
+
+    .letter-title {
+      font-family: 'Caveat', cursive;
+      font-size: 40px;
+      line-height: 1;
+      margin: 0 0 16px;
+      color: var(--ink);
+    }
+
+    .letter-body {
+      font-family: 'Caveat', cursive;
+      font-size: 24px;
+      line-height: 1.32;
+      color: #2f2a24;
+      margin: 0;
+    }
+
+    /* Полароиды */
+    .polaroid-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      width: 100%;
+      margin: 22px 0 24px;
+    }
+
+    .polaroid {
+      background: #fdfbf7;
+      padding: 8px 8px 24px;
+      border-radius: 4px;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.34);
+      color: var(--ink);
+      text-align: center;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .polaroid--left {
+      transform: rotate(-3.5deg);
+    }
+
+    .polaroid--right {
+      transform: rotate(3.2deg) translateY(8px);
+    }
+
+    .polaroid img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      object-fit: cover;
+      border-radius: 2px;
+      background: #dcd4c6;
+    }
+
+    .polaroid-caption {
+      margin-top: 10px;
+      font-family: 'Caveat', cursive;
+      font-size: 19px;
+      line-height: 1.1;
+      color: #2d2823;
+    }
+
+    .polaroid--single {
+      width: min(290px, 82vw);
+      padding: 12px 12px 34px;
+      transform: rotate(-1.5deg);
+      margin: 20px auto 26px;
+    }
+
+    .polaroid--single img {
+      aspect-ratio: 4 / 4.4;
+    }
+
+    /* ========== ЭКРАН 3: ФИЛЬМ, ДАТА И ВРЕМЯ ========== */
+    .movie-banner {
+      width: 100%;
+      background: linear-gradient(135deg, rgba(217, 185, 124, 0.2) 0%, rgba(217, 185, 124, 0.08) 100%);
+      border: 1px solid var(--gold-soft);
+      border-radius: 16px;
+      padding: 18px 20px;
+      text-align: center;
+      margin-bottom: 24px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .movie-banner-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 30px;
+      font-weight: 600;
+      color: var(--paper);
+      margin: 0 0 4px;
+    }
+
+    .movie-banner-sub {
+      font-size: 14px;
+      color: var(--gold);
+      margin: 0;
+    }
+
+    .pickers-card {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 18px 14px;
+      margin-bottom: 24px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .pickers-labels {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      text-align: center;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(246, 239, 226, 0.65);
+      margin-bottom: 8px;
+    }
+
+    .wheels-wrap {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 8px;
+      height: 180px;
+      overflow: hidden;
+    }
+
+    /* Подсветка выбранной строки */
+    .wheel-highlight {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 44px;
+      transform: translateY(-50%);
+      background: rgba(246, 239, 226, 0.13);
+      border-top: 1px solid rgba(217, 185, 124, 0.45);
+      border-bottom: 1px solid rgba(217, 185, 124, 0.45);
+      border-radius: 10px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .wheel {
+      height: 180px;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 68px 0;
+      position: relative;
+      z-index: 2;
+      mask-image: linear-gradient(to bottom, transparent 0%, black 28%, black 72%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 28%, black 72%, transparent 100%);
+    }
+
+    .wheel::-webkit-scrollbar {
+      display: none;
+    }
+
+    .wheel-item {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      scroll-snap-align: center;
+      font-size: 18px;
+      font-weight: 500;
+      color: rgba(246, 239, 226, 0.48);
+      transition: color 0.18s ease, transform 0.18s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .wheel-item.selected {
+      color: var(--paper);
+      font-weight: 600;
+      transform: scale(1.06);
+    }
+
+    /* ========== ЭКРАН 4: ФИНАЛ ========== */
+    .final-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(246, 239, 226, 0.12);
+      border: 1px solid var(--gold-soft);
+      color: var(--paper);
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      text-align: center;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    /* ========== КНОПКИ ========== */
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 16px 20px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.16s ease, opacity 0.2s ease, background-color 0.2s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.975);
+    }
+
+    .btn-primary {
+      background: var(--paper);
+      color: var(--bg-deep);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--paper);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    /* Тост-уведомление */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(24px, env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(246, 239, 226, 0.96);
+      color: var(--bg-deep);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 20;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <main class="app">
+    <!-- ЭКРАН 1: КОНВЕРТ -->
+    <section class="screen active" id="screen-1">
+      <div class="envelope-scene">
+        <div class="envelope-wrapper" id="envelope" role="button" tabindex="0" aria-label="Открыть конверт">
+          <div class="envelope-back"></div>
+          <div class="envelope-letter-peek" id="env-peek"></div>
+          <div class="envelope-pocket"></div>
+          <div class="envelope-name" id="env-name"></div>
+          <div class="envelope-flap"></div>
+          <div class="wax-seal" id="env-seal"></div>
+        </div>
+        <div class="envelope-hint" id="env-hint"></div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 2: ПИСЬМО С ФОТО -->
+    <section class="screen screen--scroll" id="screen-2">
+      <article class="paper-card">
+        <p class="letter-greeting" id="letter-greeting"></p>
+        <h1 class="letter-title" id="letter-title"></h1>
+        <p class="letter-body" id="letter-body"></p>
+      </article>
+
+      <div class="polaroid-row">
+        <figure class="polaroid polaroid--left" style="margin:0;">
+          <img id="photo-call" alt="вечерние созвоны" />
+          <figcaption class="polaroid-caption" id="caption-call"></figcaption>
+        </figure>
+        <figure class="polaroid polaroid--right" style="margin:0;">
+          <img id="photo-bears" alt="наш вайб" />
+          <figcaption class="polaroid-caption" id="caption-bears"></figcaption>
+        </figure>
+      </div>
+
+      <button class="btn btn-primary" id="btn-to-picker"></button>
+    </section>
+
+    <!-- ЭКРАН 3: ФИЛЬМ, ДАТА И ВРЕМЯ -->
+    <section class="screen" id="screen-3">
+      <div class="movie-banner">
+        <h2 class="movie-banner-title" id="movie-title"></h2>
+        <p class="movie-banner-sub" id="movie-sub"></p>
+      </div>
+
+      <div class="pickers-card">
+        <div class="pickers-labels">
+          <span>Дата</span>
+          <span>Время</span>
+        </div>
+        <div class="wheels-wrap">
+          <div class="wheel-highlight"></div>
+          <div class="wheel" id="wheel-date" aria-label="Выбор даты"></div>
+          <div class="wheel" id="wheel-time" aria-label="Выбор времени"></div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="btn-done"></button>
+    </section>
+
+    <!-- ЭКРАН 4: ФИНАЛ -->
+    <section class="screen" id="screen-4">
+      <div class="final-badge" id="final-badge"></div>
+
+      <figure class="polaroid polaroid--single" style="margin-left:auto;margin-right:auto;">
+        <img id="photo-final" alt="Фото" />
+      </figure>
+
+      <div class="btn-stack">
+        <button class="btn btn-primary" id="btn-share"></button>
+        <button class="btn btn-secondary" id="btn-copy"></button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // =========================================================
+    // ЕДИНЫЙ КОНФИГ — меняй тексты, даты, время и фото здесь
+    // =========================================================
+    const CONFIG = {
+      recipientName: "Амина",
+      sealLetter: "А",
+      envelopeHint: "сломай печать",
+      envelopeOpeningText: "открываю...",
+
+      letterGreeting: "Амина, это тебе",
+      letterTitle: "С наступающим!",
+      letterBody:
+        "Тут, короче, должно было быть красивое длинное поздравление, но я не знаю, что написать. Просто скажу, что я правда рад, что мы познакомились. Спасибо тебе за то, что дружишь со мной, за наши созвоны, шутки и за то, что с тобой всегда легко. И я желаю тебе поступить в желанный универ, который ты хочешь, и удачи тебе!",
+
+      photos: {
+        call: { src: "ami.jpg", caption: "вечерние созвоны" },
+        bears: { src: "amii.jpg", caption: "наш вайб" },
+        final: { src: "mme.jpg" }
+      },
+
+      btnToPicker: "Выбрать дату и время",
+      movieBannerTitle: "Идём на «Дюну»",
+      movieBannerSub: "хочу в кино именно с тобой",
+      movieShortName: "Дюна",
+
+      dates: [
+        "30 декабря",
+        "31 декабря",
+        "1 января",
+        "2 января",
+        "3 января"
+      ],
+      times: [
+        "17:00",
+        "18:00",
+        "18:30",
+        "19:00",
+        "20:00",
+        "21:00"
+      ],
+
+      btnDone: "Готово",
+      btnShare: "Поделиться",
+      btnCopy: "Скопировать ответ",
+
+      getBadgeText: (date, time) => `${CONFIG.movieShortName} · ${date} · ${time}`,
+      getCopyText: (date, time) => `Амина, идём на «Дюну» ${date} · ${time}! С наступающим`
+    };
+
+    // =========================================================
+    // ИНИЦИАЛИЗАЦИЯ КОНТЕНТА
+    // =========================================================
+    const $ = (id) => document.getElementById(id);
+
+    $("env-name").textContent = CONFIG.recipientName;
+    $("env-seal").textContent = CONFIG.sealLetter;
+    $("env-hint").textContent = CONFIG.envelopeHint;
+    $("env-peek").textContent = CONFIG.letterTitle;
+
+    $("letter-greeting").textContent = CONFIG.letterGreeting;
+    $("letter-title").textContent = CONFIG.letterTitle;
+    $("letter-body").textContent = CONFIG.letterBody;
+
+    $("photo-call").src = CONFIG.photos.call.src;
+    $("caption-call").textContent = CONFIG.photos.call.caption;
+    $("photo-bears").src = CONFIG.photos.bears.src;
+    $("caption-bears").textContent = CONFIG.photos.bears.caption;
+    $("photo-final").src = CONFIG.photos.final.src;
+
+    $("btn-to-picker").textContent = CONFIG.btnToPicker;
+    $("movie-title").textContent = CONFIG.movieBannerTitle;
+    $("movie-sub").textContent = CONFIG.movieBannerSub;
+    $("btn-done").textContent = CONFIG.btnDone;
+    $("btn-share").textContent = CONFIG.btnShare;
+    $("btn-copy").textContent = CONFIG.btnCopy;
+
+    let selectedDate = CONFIG.dates[0];
+    let selectedTime = CONFIG.times[2] || CONFIG.times[0];
+
+    // Переключение экранов
+    function showScreen(id) {
+      document.querySelectorAll(".screen").forEach((el) => {
+        el.classList.toggle("active", el.id === id);
+      });
+    }
+
+    // Тост-уведомление
+    let toastTimer;
+    function showToast(text) {
+      const toast = $("toast");
+      toast.textContent = text;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    // Копирование с запасом для Safari
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {}
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (_) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    // =========================================================
+    // ЭКРАН 1: ОТКРЫТИЕ КОНВЕРТА
+    // =========================================================
+    let envelopeOpened = false;
+    function openEnvelope() {
+      if (envelopeOpened) return;
+      envelopeOpened = true;
+      $("env-hint").textContent = CONFIG.envelopeOpeningText;
+      $("envelope").classList.add("opening");
+      setTimeout(() => {
+        showScreen("screen-2");
+      }, 1150);
+    }
+    $("envelope").addEventListener("click", openEnvelope);
+    $("envelope").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openEnvelope();
+      }
+    });
+
+    // =========================================================
+    // ЭКРАН 2 -> ЭКРАН 3
+    // =========================================================
+    $("btn-to-picker").addEventListener("click", () => {
+      showScreen("screen-3");
+      // Центрируем выбранные элементы после показа экрана
+      requestAnimationFrame(() => {
+        syncWheelPosition($("wheel-date"), CONFIG.dates.indexOf(selectedDate));
+        syncWheelPosition($("wheel-time"), CONFIG.times.indexOf(selectedTime));
+      });
+    });
+
+    // =========================================================
+    // БАРАБАНЫ СО SCROLL-SNAP
+    // =========================================================
+    const ITEM_HEIGHT = 44;
+
+    function buildWheel(el, items, initialValue, onChange) {
+      el.innerHTML = "";
+      items.forEach((value, idx) => {
+        const div = document.createElement("div");
+        div.className = "wheel-item" + (value === initialValue ? " selected" : "");
+        div.textContent = value;
+        div.addEventListener("click", () => {
+          el.scrollTo({ top: idx * ITEM_HEIGHT, behavior: "smooth" });
+        });
+        el.appendChild(div);
+      });
+
+      let rafId = null;
+      const updateSelected = () => {
+        const index = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT)));
+        Array.from(el.children).forEach((child, i) => {
+          child.classList.toggle("selected", i === index);
+        });
+        onChange(items[index]);
+      };
+
+      el.addEventListener("scroll", () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(updateSelected);
+      }, { passive: true });
+    }
+
+    function syncWheelPosition(el, index) {
+      if (index < 0) return;
+      el.scrollTop = index * ITEM_HEIGHT;
+      Array.from(el.children).forEach((child, i) => {
+        child.classList.toggle("selected", i === index);
+      });
+    }
+
+    buildWheel($("wheel-date"), CONFIG.dates, selectedDate, (v) => (selectedDate = v));
+    buildWheel($("wheel-time"), CONFIG.times, selectedTime, (v) => (selectedTime = v));
+
+    // =========================================================
+    // ЭКРАН 3 -> ЭКРАН 4
+    // =========================================================
+    $("btn-done").addEventListener("click", () => {
+      $("final-badge").textContent = CONFIG.getBadgeText(selectedDate, selectedTime);
+      showScreen("screen-4");
+    });
+
+    // =========================================================
+    // ЭКРАН 4: ПОДЕЛИТЬСЯ И СКОПИРОВАТЬ
+    // =========================================================
+    $("btn-copy").addEventListener("click", async () => {
+      const text = CONFIG.getCopyText(selectedDate, selectedTime);
+      const ok = await copyToClipboard(text);
+      showToast(ok ? "Ответ скопирован" : "Не удалось скопировать");
+    });
+
+    $("btn-share").addEventListener("click", async () => {
+      const text = CONFIG.getCopyText(selectedDate, selectedTime);
+      if (navigator.share) {
+        try {
+          await navigator.share({ text });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      const ok = await copyToClipboard(text);
+      showToast(ok ? "Скопировано для отправки" : "Не удалось поделиться");
+    });
+
+    // =========================================================
+    // ЛЁГКИЙ СНЕГОПАД И ЗВЁЗДЫ НА CANVAS
+    // =========================================================
+    (function initSnow() {
+      const canvas = $("snow-canvas");
+      const ctx = canvas.getContext("2d");
+      let width = 0;
+      let height = 0;
+      let flakes = [];
+      let stars = [];
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        canvas.style.width = width + "px";
+        canvas.style.height = height + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const flakeCount = Math.min(55, Math.floor((width * height) / 14000));
+        flakes = Array.from({ length: flakeCount }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: Math.random() * 2.2 + 0.8,
+          vy: Math.random() * 0.65 + 0.3,
+          vx: Math.random() * 0.4 - 0.2,
+          a: Math.random() * 0.55 + 0.25
+        }));
+
+        const starCount = Math.min(40, Math.floor((width * height) / 18000));
+        stars = Array.from({ length: starCount }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height * 0.72,
+          r: Math.random() * 1.2 + 0.3,
+          phase: Math.random() * Math.PI * 2,
+          speed: Math.random() * 0.015 + 0.006
+        }));
+      }
+
+      function tick() {
+        ctx.clearRect(0, 0, width, height);
+
+        // Мерцающие звёзды
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          s.phase += s.speed;
+          const alpha = 0.25 + (Math.sin(s.phase) + 1) * 0.28;
+          ctx.fillStyle = `rgba(246, 239, 226, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Снежинки
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          f.y += f.vy;
+          f.x += f.vx + Math.sin(f.y * 0.012) * 0.18;
+          if (f.y > height + 6) {
+            f.y = -6;
+            f.x = Math.random() * width;
+          }
+          if (f.x > width + 6) f.x = -6;
+          if (f.x < -6) f.x = width + 6;
+
+          ctx.fillStyle = `rgba(255, 255, 255, ${f.a.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      resize();
+      tick();
+      window.addEventListener("resize", resize);
+    })();
+  </script>
+</body>
+</html>
